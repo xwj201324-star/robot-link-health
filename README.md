@@ -6,6 +6,10 @@
 零第三方依赖：分析脚本只用 Python 标准库，输出单文件 HTML 报告（内联 SVG 图表），
 可直接对外发送、也可嵌进答辩 PPT 截图。
 
+> **当前状态**：流程已通（合成数据验证），**真实数据尚未接入**。
+> 仓库里的 `data/` 是合成样例，所有指标只代表"流程能跑"，不代表系统能力。
+> 详见[第三节](#三30-秒跑起来)与[第七节已知限制](#七已知限制必须写进文档否则答辩会被追问)。
+
 ---
 
 ## 一、目录
@@ -98,24 +102,68 @@ robot-link-health/
 
 ---
 
-## 三、快速开始
+## 三、30 秒跑起来
+
+**前提**：Python ≥ 3.10。分析部分**零第三方依赖**（不装 numpy/pandas/matplotlib 也能跑）。
 
 ```bash
-# 1) 生成合成数据（无需硬件，先看效果）
+cd robot-link-health
+
+# 1) 生成合成样例数据（不需要任何硬件）
 python analysis/make_demo.py
 
-# 2) 生成报告
+# 2) 跑检测 + 生成报告
 python analysis/report.py
 
 # 3) 打开报告
-# reports/report.html
+start reports/report.html        # Windows
+# open reports/report.html       # macOS
 ```
 
-接真实硬件时：
-1. 烧录 `firmware/link_health_s3/link_health_s3.ino`（改顶部 WiFi 与服务器地址）
-2. 启动 `server/link_server.py`（需 `pip install websockets`）
-3. 数据自动写入 `data/events.csv` 与 `data/telemetry.csv`
-4. 跑 `report.py`
+**你应该看到的输出**（这是本仓库当前的真实输出）：
+
+```
+$ python analysis/make_demo.py
+events    342 行
+telemetry 1583 行
+输出目录   .../data
+
+$ python analysis/report.py
+会话数 3 · 事件 342 · 遥测 1583
+健康度 43/100
+    阈值      检出率      误报率      平均提前量
+   2.0     100%      11%        10s
+   2.5     100%      20%         8s
+   3.0     100%      25%         8s
+   3.5     100%      25%         8s
+   4.0     100%      25%         8s
+   5.0     100%      25%         6s
+报告已生成：.../reports/report.html
+```
+
+> ⚠ **上面这些数字来自合成数据，不是真实系统能力。**
+> 合成数据的噪声分布、前兆形态是 `make_demo.py` 里人为设定的，
+> 因此"100% 检出"只证明**流程能跑通**，不证明方法有效。
+> 真实数据接入后预计明显低于此，届时以真实指标为准。
+
+### 当前仓库状态
+
+| 项 | 状态 |
+|---|---|
+| 分析流程（合成数据） | ✅ 可跑通，输出如上 |
+| 真实数据 | ⬜ 未接入（`data/` 里全部为 `vbat_source=synthetic` 的演示数据） |
+| 固件 | ⬜ 未编译验证（本机无 arduino-cli） |
+| 服务端 | ⬜ 未启动验证（需 `pip install websockets`） |
+
+### 接真实硬件
+
+1. 烧录 `firmware/link_health_s3/link_health_s3.ino`（顶部改 WiFi 与服务器地址）
+2. `pip install websockets` 后启动 `server/link_server.py`
+3. 跑一段时间，数据自动写入 `data/events.csv`、`data/telemetry.csv`
+4. 跑 `python analysis/report.py`
+
+接真机前请先读 **2.4 字段来源三分类**：本项目**没有电压采样电路**，
+真实会话要把 `sessions.csv` 的 `vbat_source` 写成 `none`，否则会拿悬空引脚的读数当电量。
 
 ---
 
