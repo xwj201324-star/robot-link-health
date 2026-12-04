@@ -109,21 +109,38 @@ static void flushRing() {
   if (ws.sendTXT(out)) popFront(n);   // 发送成功才出队，失败保留待下次
 }
 
-// 遥测：带电流感器就加字段；当前只有 PWM（控制量）+ 电压 + RSSI + 堆内存
+// 遥测：只发**真的测得到**的量。
+//
+// ★ 电压默认不发（2026-12-04 修正）：机器人 1.0 目前**没有电压采样电路** ——
+//   分压方案（100k + 68k + 100nF 进 GPIO1）还在采购清单里，没装。
+//   之前这里直接 analogRead(PIN_VBAT)，GPIO1 悬空 → 读的是漂移值，
+//   拿它当"电量"会把假数字带进全部下游分析。
+//   自己装了分压就把它改成 1，并按实际分压比改 VBAT_RATIO。
+#define HAS_VBAT_DIVIDER 0
+#define VBAT_RATIO 2.4706f   // 100k/68k 分压 → 实际比值，未校准前不要信绝对值
+
+// 左右轮占空比：由**驱动层**写入（0..100），不是读引脚。
+// 之前写成 analogRead(PIN_PWMA) 是错的：PWM 输出引脚读回来不是占空比。
+static int g_duty_l = 0;
+static int g_duty_r = 0;
+
 static void sendTelemetry() {
   if (!ws.isConnected()) return;
-
-  int raw = analogRead(PIN_VBAT);                 // 12bit, 0..4095
-  float vbat = raw * 3.3f / 4095.0f * 2.0f;       // 10k/10k 分压 => x2
 
   JsonDocument doc;
   doc["t"]  = "tel";
   doc["s"]  = sessionId;
   doc["ts"] = nowMs();
   doc["sq"] = seqCounter++;                       // 遥测也占序号，缺口可精确定位
-  doc["v"]  = vbat;
-  doc["pl"] = analogRead(PIN_PWMA) >> 4;          // 仅示意，实际用你驱动层的占空比变量
-  doc["pr"] = analogRead(PIN_PWMB) >> 4;
+#if HAS_VBAT_DIVIDER
+  {
+    int raw = analogRead(PIN_VBAT);               // 12bit, 0..4095
+    doc["v"] = raw * 3.3f / 4095.0f * VBAT_RATIO;
+  }
+#endif
+  // 控制量（不是电流、不是功率、不是实际占空比）
+  doc["pl"] = g_duty_l;
+  doc["pr"] = g_duty_r;
   doc["rs"] = WiFi.RSSI();
   doc["hf"] = ESP.getFreeHeap();
 

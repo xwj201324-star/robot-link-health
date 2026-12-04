@@ -132,10 +132,12 @@ def main():
 
     with open(DATA / "sessions.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(["session_id", "wall_start", "firmware", "ground", "load", "note"])
-        w.writerow(["b001-1A2B", "2026-12-04 10:00", "1.0.0", "瓷砖", 0.0, "演示：末端故障"])
-        w.writerow(["b002-1A2B", "2026-12-04 10:05", "1.0.0", "瓷砖", 0.0, "演示：中段故障"])
-        w.writerow(["b003-1A2B", "2026-12-04 10:12", "1.0.0", "瓷砖", 0.0, "演示：正常基线"])
+        # vbat_source 声明那一列电压是哪来的：none（没装采样）/ divider（真分压）/ synthetic（合成）
+        # 本项目机器人 1.0 没装分压 → 真实会话应填 none；本文件是演示数据 → synthetic
+        w.writerow(["session_id", "wall_start", "firmware", "ground", "load", "vbat_source", "note"])
+        w.writerow(["b001-1A2B", "2026-12-04 10:00", "1.0.0", "瓷砖", 0.0, "synthetic", "演示：末端故障"])
+        w.writerow(["b002-1A2B", "2026-12-04 10:05", "1.0.0", "瓷砖", 0.0, "synthetic", "演示：中段故障"])
+        w.writerow(["b003-1A2B", "2026-12-04 10:12", "1.0.0", "瓷砖", 0.0, "synthetic", "演示：正常基线"])
 
     print(f"events    {len(all_ev)} 行")
     print(f"telemetry {len(all_tl)} 行")

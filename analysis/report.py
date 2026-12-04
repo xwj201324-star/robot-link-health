@@ -406,9 +406,12 @@ def render(ev, tl, meta, sess, results, best, health, pens):
         f"<td>{r['far']*100:.0f}%</td><td>{r['lead_mean']:.0f}s</td>"
         f"<td>{r['n_ep']}</td><td>{r['n_false']}</td></tr>" for r in results)
 
+    # 会话元数据表：把 vbat_source 显式摆出来 —— 让读者一眼看到"这列电压是哪来的"
+    # none=本项目没装电压采样 / divider=真分压 / synthetic=合成数据
     meta_rows = "".join(
         f"<tr><td>{esc(r['session_id'])}</td><td>{esc(r.get('firmware',''))}</td>"
         f"<td>{esc(r.get('ground',''))}</td><td>{esc(r.get('load',''))}</td>"
+        f"<td>{esc(r.get('vbat_source','') or '未声明')}</td>"
         f"<td>{esc(r.get('note',''))}</td></tr>" for r in meta)
 
     return f"""<!DOCTYPE html>
@@ -488,8 +491,8 @@ font-size:12.5px;color:{MUTED};margin:14px 0}}
 </div></div>
 
 <h2>5. 会话元数据</h2>
-<table><thead><tr><th>会话</th><th>固件</th><th>地面</th><th>负载 kg</th><th>备注</th></tr></thead>
-<tbody>{meta_rows or '<tr><td colspan=5 style="color:#6b7280">未提供 sessions.csv</td></tr>'}</tbody></table>
+<table><thead><tr><th>会话</th><th>固件</th><th>地面</th><th>负载 kg</th><th>电压来源</th><th>备注</th></tr></thead>
+<tbody>{meta_rows or '<tr><td colspan=6 style="color:#6b7280">未提供 sessions.csv</td></tr>'}</tbody></table>
 
 <h2>6. 已知限制</h2>
 <div class="note">
