@@ -1,0 +1,3 @@
+# 分析脚本（analysis/*.py）零依赖，仅用 Python 标准库，无需安装任何包。
+# 只有服务端 link_server.py 需要 WebSocket 库：
+websockets>=12.0
