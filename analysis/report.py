@@ -384,9 +384,53 @@ def chart_tradeoff(results):
 
 
 # ============ HTML ============
+# ============ 真实数据对照（可选，由 analysis/ingest_real.py 产出） ============
+def load_real_summary():
+    p = DATA / "real_summary.csv"
+    return load_csv(p) if p.exists() else []
+
+
+def load_real_resets():
+    """真实硬复位明细只在本地（data/real/ 已 gitignore），公开仓库里不会有。"""
+    p = DATA / "real" / "resets_real.csv"
+    return load_csv(p) if p.exists() else []
+
+
+def real_blocks(summary, resets):
+    """真实侧只报原始计数与单个事件。
+
+    关键口径：真实复位目前没有同步遥测，所以「8 秒前兆」在真实数据上算不出来。
+    报告里必须自己先说出这件事，不能让读者以为并排表格意味着"真实也检出了"。
+    """
+    if not summary:
+        return ("<div class='note'>未接入真实数据。把设备日志放进 <code>data/real/raw_in/</code> 后运行 "
+                "<code>python analysis/ingest_real.py</code>，本节会自动出现。</div>", "")
+    rows = "".join(
+        f"<tr><td>{esc(r.get('item', ''))}</td><td>{esc(r.get('synthetic', ''))}</td>"
+        f"<td><b>{esc(r.get('real', ''))}</b></td></tr>" for r in summary)
+    table = (f"<table><thead><tr><th>项</th><th>合成</th><th>真实</th></tr></thead>"
+             f"<tbody>{rows}</tbody></table>")
+    if not resets:
+        return table, ""
+    er = "".join(
+        f"<tr><td>{esc(r.get('datetime', ''))}</td>"
+        f"<td>{esc(r.get('rst_code', ''))} {esc(r.get('rst_name', ''))}</td>"
+        f"<td>{esc(r.get('firmware_reason', ''))}</td>"
+        f"<td>{esc(r.get('last_cmd_action', ''))}@{esc(r.get('last_cmd_speed', ''))}</td>"
+        f"<td>{esc(r.get('cmd_count_60s', ''))}</td>"
+        f"<td>{esc(r.get('last_move_L', ''))}/{esc(r.get('last_move_R', ''))}</td>"
+        f"<td>{'满速反向' if r.get('opposite_full_speed') == '1' else '—'}</td></tr>" for r in resets)
+    evt = (f"<table><thead><tr><th>时刻</th><th>复位码</th><th>固件判定</th><th>最后指令</th>"
+           f"<th>前 60s 指令数</th><th>L/R</th><th>负载特征</th></tr></thead><tbody>{er}</tbody></table>")
+    return table, evt
+
+
 def render(ev, tl, meta, sess, results, best, health, pens):
     m = best
     ts_now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    real_sum = load_real_summary()
+    real_res = load_real_resets()
+    real_tbl, real_evt = real_blocks(real_sum, real_res)
 
     rows = []
     for s in sess:
@@ -444,7 +488,7 @@ font-size:12.5px;color:{MUTED};margin:14px 0}}
 
 <h1>机器人 1.0 · 链路健康巡检报告</h1>
 <div class="sub">生成时间 {ts_now} · 数据源 data/events.csv、data/telemetry.csv
-· 会话 {len(sess)} 个 · 事件 {len(ev)} 条 · 遥测 {len(tl)} 条</div>
+· 会话 {len(sess)} 个 · 事件 {len(ev)} 条 · 遥测 {len(tl)} 条 · 真实硬复位 {len(real_res)} 条</div>
 
 <div class="kpi">
 <div class="card"><div class="k">健康度</div><div class="v">{health:.0f}<span style="font-size:13px;color:{MUTED}"> / 100</span></div>
@@ -453,7 +497,7 @@ font-size:12.5px;color:{MUTED};margin:14px 0}}
 <div class="n">{m['n_hit']} / {m['n_fault']} 个故障有前兆</div></div>
 <div class="card"><div class="k">误报率 FAR</div><div class="v">{m['far']*100:.0f}%</div>
 <div class="n">{m['n_false']} / {m['n_ep']} 个异常事件无后续故障</div></div>
-<div class="card"><div class="k">平均提前量</div><div class="v">{m['lead_mean']:.0f}<span style="font-size:13px;color:{MUTED}"> 秒</span></div>
+<div class="card"><div class="k">前兆提前量</div><div class="v">{m['lead_mean']:.0f}<span style="font-size:13px;color:{MUTED}"> 秒</span></div>
 <div class="n">最短 {m['lead_min']:.0f}s · 阈值 z={m['thr']:g}</div></div>
 <div class="card"><div class="k">数据缺口</div><div class="v">{len([g for s in sess for g in s['gaps']])}</div>
 <div class="n">合计 {sum(b-a for s in sess for a,b in s['gaps'])/1000:.1f} 秒</div></div>
@@ -462,7 +506,9 @@ font-size:12.5px;color:{MUTED};margin:14px 0}}
 </div>
 
 <div class="note"><b>方法要点</b>　异常 = 观测值 − 预期值。预期由 EWMA 跟踪，离散度用 MAD 估计而非标准差，
-因为标准差会被异常点本身拉大，导致阈值自我掩蔽。所有指标口径见 README 第五节。</div>
+因为标准差会被异常点本身拉大，导致阈值自我掩蔽。所有指标口径见 README 第五节。
+<br><b>口径警告</b>　第 1–5 节的百分比全部基于<b>合成数据</b>（故障样本 2 个），只证明流程能跑，
+<b>不得作为系统能力对外陈述</b>。</div>
 
 <h2>1. 链路时间线</h2>
 {chart_timeline(sess, m['thr'])}
@@ -494,11 +540,24 @@ font-size:12.5px;color:{MUTED};margin:14px 0}}
 <table><thead><tr><th>会话</th><th>固件</th><th>地面</th><th>负载 kg</th><th>电压来源</th><th>备注</th></tr></thead>
 <tbody>{meta_rows or '<tr><td colspan=6 style="color:#6b7280">未提供 sessions.csv</td></tr>'}</tbody></table>
 
-<h2>6. 已知限制</h2>
+<h2>6. 真实数据对照</h2>
+<div class="note"><b>口径先说清楚</b>　左边历史指标来自<b>合成数据</b>（2 个故障样本），只证明流程能跑；
+右边是<b>真实设备记录</b>。真实侧目前只有 1 条硬证据复位，且那一刻<b>没有同步遥测</b>——
+所以真实数据能支撑的是<b>事件归因</b>，不是检出率。</div>
+{real_tbl}
+{real_evt}
+<div class="note">「8 秒」在本项目里的定义是<b>前兆预警窗口</b>，不是"预测"。
+它买到的是 8 秒处置时间（缓冲落盘、切通道、留故障前快照），<b>不是"早知道要坏"</b>。
+这条口径在任何对外场合都应保持一致。</div>
+
+<h2>7. 已知限制</h2>
 <div class="note">
-1. 本方法仅对<b>链路类故障</b>成立。电机堵转、电池衰减需电流与温度采样，当前硬件（TB6612 无电流反馈）无法观测。<br>
-2. <code>pwm_l/pwm_r</code> 是控制量，不能解释为电机输出功率或电流。<br>
-3. 若演示数据为合成数据，各项指标仅用于验证流程，不代表真实系统能力。
+1. 本方法仅对<b>链路类故障</b>成立。电机堵转、电池衰减需电流与温度采样，当前硬件（TB6612 无电流反馈、无 INA219）无法观测。<br>
+2. <code>pwm_l/pwm_r</code> 是控制量，不能解释为电机输出功率或电流；转向时两轮实际方向相反，而上报同号同值。<br>
+3. <code>vbat_v</code> 在本项目里是无效列：<b>没装分压采样电路</b>，该值是 PowerModel 按功耗推算的输出，不是测量值。<br>
+4. 合成数据上的检出率 / 误报率仅用于验证流程，<b>不代表真实系统能力</b>；真实硬证据样本 n=1，不报百分比。<br>
+5. 真实数据覆盖不重叠：唯一真实复位（2026-12-02 18:29:18）没有同步遥测，设备日志里 <code>rssi</code> / <code>voltage</code> 出现 0 次 → 真实侧无法复现 8 秒前兆。<br>
+6. 后端原先按 <code>uptime</code> 回退判定重启，实测 102 条候选里 24 条落在日志采集时段却无复位行 → 判据应改为认 ROM 的 <code>rst:0xN</code> 行或固件 <code>reset_reason=</code>。
 </div>
 
 <div class="foot">由 analysis/report.py 生成 · 纯标准库实现 · 历史数据可随时重跑，指标随数据积累自动更新</div>
