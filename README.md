@@ -305,9 +305,9 @@ python analysis/ingest_real.py --raw data/real/raw_in     # 真实原始数据�
 
 | 输入 | 规模 | 覆盖 |
 |---|---|---|
-| `device.log`（设备串口日志） | 15415 行，全部可解析（随设备使用增长） | 38 个会话，2026-12-02 ~ 12-04 |
-| `brownout.jsonl`（后端记录的重启候选） | 112 条 | 2026-12-01 12:06 ~ 12-04 18:57 |
-| `dfy_telemetry_*.csv`（控制台导出的遥测） | 9 个文件，8218 行 | 2026-11-30 ~ 12-01 |
+| `device.log`（设备串口日志） | 行数/会话数见 `data/stats.json` | 2026-12-02 起持续追加 |
+| `brownout.jsonl`（后端记录的重启候选） | 条数见 `data/stats.json` | 2026-12-01 起持续追加 |
+| `dfy_telemetry_*.csv`（控制台导出的遥测） | 9 个文件（行数见 `data/stats.json`） | 2026-11-30 ~ 12-01 |
 
 产出在 `data/real/`（逐行日志表、复位事件表、候选分级表），另写一份小体积的
 `data/real_summary.csv` 进仓库，用于在报告里并列展示。
@@ -315,8 +315,12 @@ python analysis/ingest_real.py --raw data/real/raw_in     # 真实原始数据�
 ### 三条结论
 
 **结论 1：后端"uptime 回退 = 掉电重启"的判据，绝大部分是假阳性。**
-112 条候选按证据分级（截至 2026-12-04 19:00）：A 5 条（日志里有 ROM 复位行）、B 28 条（那一刻日志正在采、但没有复位行）、C 79 条（无日志覆盖，无法核实）。这三个数**会随设备使用继续增长**，重跑 `python analysis/ingest_real.py` 就是最新值——所以准确数字以 `data/real_summary.csv` 为准，别把这里当固定事实。
-B 那 28 条最值得注意——日志明明在采，却没有 `rst:` 行，说明 uptime 回退**不等于**设备复位，
+候选按证据分三级：**A = 日志里有 ROM 复位行；B = 那一刻日志正在采、但没有复位行；C = 无日志覆盖，无法核实。**
+各级多少条**不写在这里**——设备每跑一次，文件就长一点，写死必然过期。
+当前值看 [`data/stats.json`](data/stats.json)（由 `python analysis/stats.py` 生成），
+测试里也钉了一条：README 一旦重新出现这类硬编码数字就会红。
+
+B 这一级最值得注意——日志明明在采却没有 `rst:` 行，说明 uptime 回退**不等于**设备复位，
 更可能是切换数据通道（`mode` 在 serial / wifi / sim 之间跳）时 uptime 来源变了。
 > 这条结论直接改进了判据设计：**复位要认 ROM 的 `rst:0xN (...)` 行或固件的 `reset_reason=`**，
 > 不能只看 uptime 变小。

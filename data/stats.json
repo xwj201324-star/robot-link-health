@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-04 19:02:20",
+  "note": "本文件由 analysis/stats.py 生成，不要手工改。README 里只引用它，不写硬编码数字。",
+  "synthetic": {
+    "events_rows": 342,
+    "telemetry_rows": 1583,
+    "sessions": 3,
+    "faults_by_rule": 2
+  },
+  "real": {
+    "hard_resets": 3,
+    "resets": [
+      {
+        "time": "2026-12-02 18:29:18",
+        "rst": "0x8 TG1WDT_SYS_RST",
+        "firmware_reason": "INT_WDT",
+        "uptime_before_ms": "1093528",
+        "last_cmd": "left",
+        "last_cmd_dt_s": "2",
+        "cmd_count_60s": "47",
+        "last_move": "100/-100"
+      },
+      {
+        "time": "2026-12-04 17:34:10",
+        "rst": "0xc RTC_SW_CPU_RST",
+        "firmware_reason": "PANIC",
+        "uptime_before_ms": "1308",
+        "last_cmd": "",
+        "last_cmd_dt_s": "",
+        "cmd_count_60s": "0",
+        "last_move": "/"
+      },
+      {
+        "time": "2026-12-04 18:08:03",
+        "rst": "0x8 TG1WDT_SYS_RST",
+        "firmware_reason": "INT_WDT",
+        "uptime_before_ms": "558828",
+        "last_cmd": "stop",
+        "last_cmd_dt_s": "52",
+        "cmd_count_60s": "32",
+        "last_move": "-75/-75"
+      }
+    ],
+    "candidates_total": 112,
+    "candidates_grade": {
+      "C": 79,
+      "B": 28,
+      "A": 5
+    },
+    "cmd_count_60s_max": 47,
+    "raw_device_log_lines": 15415,
+    "raw_brownout_lines": 112
+  }
+}
